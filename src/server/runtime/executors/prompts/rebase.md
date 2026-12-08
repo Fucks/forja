@@ -35,10 +35,20 @@ Não use `git rebase --skip` nem `--abort`, e não junte nem reescreva as mensag
 
 # VERIFICANDO
 
-Quando o rebase terminar, rode as verificações do projeto (typecheck, lint e testes, se existirem).
+Quando o rebase terminar, verifique só o que a resolução dos conflitos tocou:
+
+1. Rode o typecheck e o lint do projeto, se existirem.
+2. Rode os testes dos arquivos e pacotes em que você resolveu conflitos, não a suíte inteira. A suíte
+   completa roda nos passos seguintes do fluxo; aqui ela pode levar mais tempo do que este nó tem.
+3. Rode cada verificação em primeiro plano e espere o resultado nela mesma. Não deixe um comando em
+   segundo plano para esperar depois: um agente parado esperando é encerrado por inatividade.
 
 Um rebase sem conflitos ainda pode quebrar coisas — por exemplo, código de `{{project.baseBranch}}` que as
-mudanças deste branch não consideram. Se uma verificação falhar, corrija a causa num novo commit que diga
-que adapta o branch a `{{project.baseBranch}}`. Nunca pule, enfraqueça ou apague um teste.
+mudanças deste branch não consideram. Se uma verificação falhar por causa deste branch, corrija a causa num
+novo commit que diga que adapta o branch a `{{project.baseBranch}}`. Nunca pule, enfraqueça ou apague um teste.
 
-Quando o rebase tiver terminado e todas as verificações passarem, escreva <promise>COMPLETE</promise>.
+Se uma verificação falha do mesmo jeito em `origin/{{project.baseBranch}}`, sem as mudanças deste branch, a
+falha não veio deste rebase: não tente corrigi-la aqui. Diga na resposta qual é e conclua.
+
+Quando o rebase tiver terminado e as verificações passarem, ou só falharem como já falham na base, escreva
+<promise>COMPLETE</promise>.

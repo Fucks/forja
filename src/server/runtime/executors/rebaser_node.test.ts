@@ -25,6 +25,19 @@ describe("buildRebaserNode", () => {
         expect(rebaser.config.prompt).toContain("git rebase --continue");
     });
 
+    it("checks only what the conflicts touched, never the whole test suite, so it finishes within the idle timeout", () => {
+        const { prompt } = buildRebaserNode(buildGitNode("rebase", { action: "rebase" })).config;
+
+        expect(prompt).toContain("não a suíte inteira");
+        expect(prompt).toContain("em primeiro plano");
+    });
+
+    it("finishes when a check fails the same way on the base, since the rebase did not cause it", () => {
+        const { prompt } = buildRebaserNode(buildGitNode("rebase", { action: "rebase" })).config;
+
+        expect(prompt).toContain("falha do mesmo jeito em `origin/{{project.baseBranch}}`");
+    });
+
     it("leaves model, effort, credential and tool profile to the project defaults", () => {
         const rebaser = buildRebaserNode(buildGitNode("rebase", { action: "rebase" }));
 
