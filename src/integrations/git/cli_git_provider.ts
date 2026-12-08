@@ -8,6 +8,7 @@ import { commandSucceeded } from "@/integrations/process/command_runner.js";
 import type { CommandResult, CommandRunner } from "@/integrations/process/command_runner.js";
 
 const GIT_TIMEOUT_MS = 10_000;
+const FETCH_TIMEOUT_MS = 120_000;
 const PUSH_TIMEOUT_MS = 120_000;
 const ORIGIN_REMOTE = "origin";
 const FALLBACK_DEFAULT_BRANCH = "main";
@@ -56,6 +57,17 @@ export class CliGitProvider implements GitProvider {
 
     // A rebased branch no longer contains its remote copy, so the push has to be forced; the lease
     // keeps it from overwriting commits someone else pushed meanwhile.
+    async fetch(root: string, branch: string, env: Record<string, string>): Promise<void> {
+        const result = await this.commands.run("git", ["fetch", ORIGIN_REMOTE, branch], {
+            cwd: root,
+            env,
+            timeoutMs: FETCH_TIMEOUT_MS,
+        });
+        if (!commandSucceeded(result)) {
+            throw new GitCommandError(`Não foi possível buscar o branch ${branch}`, result.stderr);
+        }
+    }
+
     async push(root: string, branch: string, env: Record<string, string>): Promise<void> {
         const result = await this.commands.run(
             "git",

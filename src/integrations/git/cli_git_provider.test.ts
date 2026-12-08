@@ -200,6 +200,32 @@ describe("CliGitProvider.push", () => {
     });
 });
 
+describe("CliGitProvider.fetch", () => {
+    it("fetches the branch from origin with the given env", async () => {
+        const commands = new FakeCommandRunner();
+        commands.when("git", ["fetch", "origin", "main"]).returns({ exitCode: 0 });
+
+        await new CliGitProvider(commands).fetch(REPO_ROOT, "main", { GH_TOKEN: "ghp_x" });
+
+        expect(commands.calls[0]).toMatchObject({
+            args: ["fetch", "origin", "main"],
+            options: { cwd: REPO_ROOT, env: { GH_TOKEN: "ghp_x" } },
+        });
+    });
+
+    it("rejects with GitCommandError carrying the reason when the fetch fails", async () => {
+        const commands = new FakeCommandRunner();
+        commands.when("git", ["fetch", "origin", "main"]).returns({
+            exitCode: 128,
+            stderr: "fatal: could not read Username for 'https://github.com'",
+        });
+
+        const fetching = new CliGitProvider(commands).fetch(REPO_ROOT, "main", {});
+
+        await expect(fetching).rejects.toThrow(/could not read Username/);
+    });
+});
+
 describe("CliGitProvider.deleteLocalBranch", () => {
     const LOCAL_BRANCH_REF = ["show-ref", "--verify", "--quiet", "refs/heads/forja/issue-7"];
     const DELETE_BRANCH = ["branch", "-D", "forja/issue-7"];

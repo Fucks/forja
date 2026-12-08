@@ -16,6 +16,8 @@ export interface GitProvider {
     /** @throws NotARepoError when the path is not inside a git repository. */
     inspectRepo(path: string): Promise<RepoInfo>;
     branchExists(root: string, branch: string): Promise<boolean>;
+    /** Updates `origin/<branch>` from origin. @throws GitCommandError */
+    fetch(root: string, branch: string, env: Record<string, string>): Promise<void>;
     /** Pushes to origin with `--force-with-lease`. @throws GitCommandError */
     push(root: string, branch: string, env: Record<string, string>): Promise<void>;
     /** Commits of `branch` missing from `base` (ahead) and the reverse (behind). @throws GitCommandError */

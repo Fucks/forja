@@ -32,7 +32,7 @@ Executa uma ação de git na branch do item: atualiza com a base, envia a branch
 O que fazer com a branch do item.
 
 - Opções:
-  - `rebase` — Rebase: Atualiza a branch com a base. Se houver conflito, um agente resolve.
+  - `rebase` — Rebase: Atualiza a branch com a base. A base é buscada no host, com a credencial do GitHub do projeto; o rebase roda no worktree do item. Se o rebase parar em conflitos, um agente resolve; se falhar por outro motivo (a base não pôde ser buscada, o worktree tem mudanças), o nó falha com a mensagem do git.
   - `push` — Push: Envia a branch para o GitHub.
   - `open_pr` — Abrir PR: Faz push e abre o PR.
 
