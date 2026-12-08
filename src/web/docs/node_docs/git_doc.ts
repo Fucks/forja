@@ -46,9 +46,7 @@ export const gitDoc: NodeDoc = {
                     value: "rebase",
                     label: "Rebase",
                     description:
-                        "Atualiza a branch com a base, buscada no host com a credencial do GitHub do " +
-                        "projeto. Se o rebase parar em conflitos, um agente resolve; se falhar por " +
-                        "outro motivo, o nó falha com a mensagem do git.",
+                        "Atualiza a branch com a base. Só um conflito chama o agente; outra falha para o nó.",
                 },
                 { value: "push", label: "Push", description: "Envia a branch para o GitHub." },
                 { value: "open_pr", label: "Abrir PR", description: "Faz push e abre o PR." },
