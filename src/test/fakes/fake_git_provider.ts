@@ -1,9 +1,19 @@
-import { BranchInUseError, NotARepoError } from "@/integrations/git/git_provider.js";
+import {
+    BranchInUseError,
+    GitCommandError,
+    NotARepoError,
+} from "@/integrations/git/git_provider.js";
 import type { CommitCounts, GitProvider, RepoInfo } from "@/integrations/git/git_provider.js";
 
 export interface FakeRepoOptions {
     subdirectories?: string[];
     branches?: string[];
+}
+
+export interface FakeFetch {
+    root: string;
+    branch: string;
+    env: Record<string, string>;
 }
 
 export interface FakePush {
@@ -20,7 +30,9 @@ interface FakeRepo {
 
 // A branch has no commits ahead of its base until a test says otherwise.
 export class FakeGitProvider implements GitProvider {
+    readonly fetches: FakeFetch[] = [];
     readonly pushes: FakePush[] = [];
+    private fetchFailure: string | undefined;
     readonly prunedRoots: string[] = [];
     private repos: FakeRepo[] = [];
     private readonly commitsAheadByBranch = new Map<string, number>();
@@ -39,6 +51,10 @@ export class FakeGitProvider implements GitProvider {
 
     setCommitsAhead(branch: string, commitsAhead: number): void {
         this.commitsAheadByBranch.set(branch, commitsAhead);
+    }
+
+    failFetch(stderr: string): void {
+        this.fetchFailure = stderr;
     }
 
     holdBranchInWorktree(branch: string): void {
@@ -62,6 +78,20 @@ export class FakeGitProvider implements GitProvider {
     branchExists(root: string, branch: string): Promise<boolean> {
         const repo = this.repos.find((candidate) => candidate.repoInfo.root === root);
         return Promise.resolve(repo?.branches.includes(branch) ?? false);
+    }
+
+    fetch(root: string, branch: string, env: Record<string, string>): Promise<void> {
+        this.fetches.push({ root, branch, env });
+        if (this.fetchFailure !== undefined) {
+            return Promise.reject(
+                new GitCommandError(
+                    `Não foi possível buscar o branch ${branch}`,
+                    this.fetchFailure,
+                ),
+            );
+        }
+
+        return Promise.resolve();
     }
 
     push(root: string, branch: string, env: Record<string, string>): Promise<void> {

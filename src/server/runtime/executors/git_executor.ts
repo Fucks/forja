@@ -72,7 +72,12 @@ export function createGitExecutor(deps: GitExecutorDeps): NodeExecutor {
             case "rebase":
                 return {
                     ...buildGitResult({ branch: target.branch, pushed: false }),
-                    usage: await rebaseItemBranch(context, node, target.baseBranch),
+                    usage: await rebaseItemBranch({
+                        context,
+                        node,
+                        baseBranch: target.baseBranch,
+                        git: deps.git,
+                    }),
                 };
             case "push":
                 return buildGitResult({

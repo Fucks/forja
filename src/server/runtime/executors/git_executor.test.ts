@@ -19,12 +19,14 @@ import { FakeGitProvider } from "@/test/fakes/fake_git_provider.js";
 const REPO = "Fucks/forja";
 const REPO_PATH = "/repos/forja";
 const BRANCH = "forja/issue-7";
-const REBASE_COMMAND = "git fetch origin 'main' && git rebase 'origin/main'";
+const REBASE_COMMAND = "git rebase 'origin/main'";
 const CONFLICTED_FILES_COMMAND = "git diff --name-only --diff-filter=U";
 const REBASE_FINISHED_COMMAND =
     'test ! -d "$(git rev-parse --git-path rebase-merge)" && ' +
     'test ! -d "$(git rev-parse --git-path rebase-apply)"';
 const FAILED_EXEC = { exitCode: 1, stdoutTail: "CONFLICT (content): Merge conflict in src/a.ts" };
+const REBASE_IN_PROGRESS = { exitCode: 1, stdoutTail: "" };
+const REBASE_FINISHED = { exitCode: 0, stdoutTail: "" };
 const GITHUB_TOKEN = "ghp_project_token";
 const TOKEN_ENV = { GH_TOKEN: GITHUB_TOKEN };
 const TIME_STEP_MS = 1_000;
@@ -51,9 +53,49 @@ describe("git executor", () => {
             expect(result.outputs).toEqual({ result: { branch: BRANCH, pushed: false } });
         });
 
+        it("fetches the base on the host with the GitHub token before rebasing", async () => {
+            const bed = createGitBed({ action: "rebase" });
+            bed.context.credentials = { ...bed.context.credentials, githubToken: GITHUB_TOKEN };
+
+            await bed.execute();
+
+            expect(bed.git.fetches).toMatchObject([
+                { root: REPO_PATH, branch: "main", env: TOKEN_ENV },
+            ]);
+            expect(bed.runtime.receivedExecs.map((exec) => exec.command)).toContain(REBASE_COMMAND);
+        });
+
+        it("fails with the reason, and calls no agent, when the base cannot be fetched", async () => {
+            const bed = createGitBed({ action: "rebase" });
+            bed.git.failFetch("fatal: could not read Username for 'https://github.com'");
+
+            const executing = bed.execute();
+
+            await expect(executing).rejects.toThrow(/could not read Username/);
+            expect(bed.runtime.requests).toEqual([]);
+            expect(bed.runtime.receivedExecs.map((exec) => exec.command)).not.toContain(
+                REBASE_COMMAND,
+            );
+        });
+
+        it("fails with git's output, and calls no agent, when the rebase fails without stopping on conflicts", async () => {
+            const bed = createGitBed({ action: "rebase" });
+            bed.runtime.scriptExec(REBASE_COMMAND, {
+                exitCode: 1,
+                stdoutTail: "error: cannot rebase: You have unstaged changes.",
+            });
+            bed.runtime.scriptExec(REBASE_FINISHED_COMMAND, REBASE_FINISHED);
+
+            const executing = bed.execute();
+
+            await expect(executing).rejects.toThrow(/You have unstaged changes/);
+            expect(bed.runtime.requests).toEqual([]);
+        });
+
         it("runs the rebaser agent in the workspace when the rebase stops on conflicts", async () => {
             const bed = createGitBed({ action: "rebase" });
             bed.runtime.scriptExec(REBASE_COMMAND, FAILED_EXEC);
+            bed.runtime.scriptExec(REBASE_FINISHED_COMMAND, REBASE_IN_PROGRESS, REBASE_FINISHED);
 
             await bed.execute();
 
@@ -68,10 +110,8 @@ describe("git executor", () => {
 
         it("rebases onto the base branch of the node when it has one", async () => {
             const bed = createGitBed({ action: "rebase", baseBranch: "development" });
-            bed.runtime.scriptExec(
-                "git fetch origin 'development' && git rebase 'origin/development'",
-                FAILED_EXEC,
-            );
+            bed.runtime.scriptExec("git rebase 'origin/development'", FAILED_EXEC);
+            bed.runtime.scriptExec(REBASE_FINISHED_COMMAND, REBASE_IN_PROGRESS, REBASE_FINISHED);
 
             await bed.execute();
 
@@ -81,6 +121,7 @@ describe("git executor", () => {
         it("fails with the files still in conflict after the agent", async () => {
             const bed = createGitBed({ action: "rebase" });
             bed.runtime.scriptExec(REBASE_COMMAND, FAILED_EXEC);
+            bed.runtime.scriptExec(REBASE_FINISHED_COMMAND, REBASE_IN_PROGRESS, REBASE_FINISHED);
             bed.runtime.scriptExec(CONFLICTED_FILES_COMMAND, {
                 exitCode: 0,
                 stdoutTail: "src/a.ts\n",
@@ -94,7 +135,7 @@ describe("git executor", () => {
         it("fails when the agent leaves the rebase unfinished", async () => {
             const bed = createGitBed({ action: "rebase" });
             bed.runtime.scriptExec(REBASE_COMMAND, FAILED_EXEC);
-            bed.runtime.scriptExec(REBASE_FINISHED_COMMAND, { exitCode: 1, stdoutTail: "" });
+            bed.runtime.scriptExec(REBASE_FINISHED_COMMAND, REBASE_IN_PROGRESS);
 
             const executing = bed.execute();
 
@@ -104,6 +145,7 @@ describe("git executor", () => {
         it("reports the tokens the rebaser agent spent", async () => {
             const bed = createGitBed({ action: "rebase" });
             bed.runtime.scriptExec(REBASE_COMMAND, FAILED_EXEC);
+            bed.runtime.scriptExec(REBASE_FINISHED_COMMAND, REBASE_IN_PROGRESS, REBASE_FINISHED);
 
             const result = await bed.execute();
 
